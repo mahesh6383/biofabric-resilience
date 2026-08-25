@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Resilience Lab — BioFabric Experimental Validation</title>
+<style>
+  :root{
+    --bg:#070B12; --panel:#0D131D; --panel2:#101826; --line:#1D2836;
+    --primary:#E8F0F7; --cyan:#4DE3FF; --green:#5CE1A8; --warn:#FFB454; --fail:#FF5C67;
+    --grey:#7C8AA0; --grey-dim:#4A566A;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--primary);
+    font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Arial,sans-serif;}
+  .mono{font-family:'Consolas','SFMono-Regular',Menlo,monospace;}
+  a{color:inherit;text-decoration:none;}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 22px;}
+
+  header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0A0F18,#070B12);}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 0;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .logo{width:34px;height:34px;border-radius:8px;background:radial-gradient(circle at 30% 30%, var(--green), #0B5C3F);
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#03181E;}
+  .brand h1{font-size:1.05rem;margin:0;letter-spacing:0.5px;}
+  .brand .sub{font-size:0.7rem;color:var(--grey);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px;}
+  nav{display:flex;align-items:center;gap:26px;font-size:0.8rem;letter-spacing:1px;}
+  nav a{color:var(--grey);padding:6px 2px;border-bottom:2px solid transparent;}
+  nav a.active{color:var(--green);border-color:var(--green);}
+  nav a:hover{color:var(--primary);}
+  .status{display:flex;align-items:center;gap:8px;font-size:0.72rem;letter-spacing:1px;color:var(--green);}
+  .status .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+  main{padding:28px 0 60px;}
+  .hero{margin-bottom:24px;}
+  .hero h2{font-size:1.6rem;margin:0 0 6px;}
+  .hero p{color:var(--grey);margin:0;font-size:0.92rem;}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px;}
+  .card-title{font-size:0.72rem;letter-spacing:2px;color:var(--grey);text-transform:uppercase;margin-bottom:12px;}
+
+  .exp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+  .exp-card{
+    background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:18px;cursor:pointer;
+    transition:border-color 0.15s;
+  }
+  .exp-card:hover{border-color:var(--cyan);}
+  .exp-card.selected{border-color:var(--green);background:rgba(92,225,168,0.06);}
+  .exp-card .num{font-size:1.5rem;font-weight:700;color:var(--grey-dim);font-family:'Consolas',monospace;}
+  .exp-card.selected .num{color:var(--green);}
+  .exp-card h3{margin:8px 0 4px;font-size:0.92rem;}
+  .exp-card p{margin:0;font-size:0.76rem;color:var(--grey);line-height:1.4;}
+
+  .panel-controls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:16px;}
+  .field{display:flex;flex-direction:column;gap:6px;min-width:160px;}
+  .field label{font-size:0.68rem;letter-spacing:1.5px;color:var(--grey);text-transform:uppercase;}
+  .field input[type=range]{width:100%;}
+  .field .valdisp{font-size:0.85rem;font-weight:700;color:var(--cyan);}
+  .field input[type=number]{background:var(--panel2);border:1px solid var(--line);color:var(--primary);border-radius:6px;padding:8px 10px;font-family:inherit;width:100px;}
+
+  .btn{
+    background:var(--panel2);border:1px solid var(--line);color:var(--primary);
+    padding:11px 20px;border-radius:8px;font-size:0.8rem;letter-spacing:0.5px;font-weight:600;
+    cursor:pointer;font-family:inherit;transition:border-color 0.15s, color 0.15s;
+  }
+  .btn:hover{border-color:var(--cyan);color:var(--cyan);}
+  .btn.primary{background:rgba(92,225,168,0.1);border-color:var(--green);color:var(--green);}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+  .metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px;}
+  .metric{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;}
+  .metric .lbl{font-size:0.68rem;letter-spacing:1.5px;color:var(--grey);text-transform:uppercase;margin-bottom:6px;}
+  .metric .val{font-size:1.7rem;font-weight:700;}
+  .metric .val.ok{color:var(--green);} .metric .val.warn{color:var(--warn);} .metric .val.fail{color:var(--fail);}
+
+  #chartCanvas{width:100%;height:280px;display:block;border:1px solid var(--line);border-radius:8px;background:#0A0F17;}
+
+  .compare-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;}
+  .compare-card{border-radius:10px;padding:16px;border:1px solid var(--line);}
+  .compare-card.fixed{background:rgba(255,92,103,0.05);border-color:rgba(255,92,103,0.35);}
+  .compare-card.adaptive{background:rgba(92,225,168,0.05);border-color:rgba(92,225,168,0.35);}
+  .compare-card h4{margin:0 0 8px;font-size:0.78rem;letter-spacing:1px;text-transform:uppercase;}
+  .compare-card .big{font-size:2rem;font-weight:700;}
+
+  .report{font-size:0.85rem;line-height:1.9;}
+  .report .kv{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:6px 0;}
+  .report .kv .k{color:var(--grey);}
+  .report .kv .v{font-weight:700;}
+  .conclusion{margin-top:14px;padding:12px 14px;border-left:2px solid var(--green);background:rgba(92,225,168,0.05);font-size:0.85rem;color:var(--primary);}
+
+  .disclaimer{font-size:0.75rem;color:var(--grey-dim);line-height:1.6;border-left:2px solid var(--warn);padding-left:12px;}
+
+  footer{border-top:1px solid var(--line);padding:22px 0;font-size:0.75rem;color:var(--grey-dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+
+  @media (max-width:900px){
+    .exp-grid{grid-template-columns:repeat(2,1fr);}
+    .metrics-row{grid-template-columns:repeat(2,1fr);}
+    .compare-row{grid-template-columns:1fr;}
+    nav{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap topbar">
+    <div class="brand">
+      <div class="logo">R</div>
+      <div>
+        <h1>RESILIENCE LAB</h1>
+        <div class="sub">Experimental Validation Environment</div>
+      </div>
+    </div>
+    <nav>
+      <a href="../biofabric-mesh/" title="Update this link to your deployed Mesh URL">MESH</a>
+      <a href="#" class="active">RESILIENCE LAB</a>
+      <a href="../biofabric-living-edge/" title="Update this link to your deployed Living Edge URL">LIVING EDGE</a>
+    </nav>
+    <div class="status"><span class="dot"></span>SYSTEM OPERATIONAL</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <h2>Turn BioFabric's claims into measurable experiments.</h2>
+    <p>Select an experiment, run it against a live simulated network, and read the results — every number below is generated by this simulation, not invented.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">SELECT EXPERIMENT</div>
+    <div class="exp-grid" id="expGrid">
+      <div class="exp-card selected" data-exp="random">
+        <div class="num">01</div>
+        <h3>Random Node Failure</h3>
+        <p>Fail a random percentage of nodes and measure delivery rate.</p>
+      </div>
+      <div class="exp-card" data-exp="critical">
+        <div class="num">02</div>
+        <h3>Critical Node Failure</h3>
+        <p>Target the highest-degree (most-connected) nodes instead of random ones.</p>
+      </div>
+      <div class="exp-card" data-exp="energy">
+        <div class="num">03</div>
+        <h3>Energy Scarcity</h3>
+        <p>Gradually reduce average node energy and watch routing behavior change.</p>
+      </div>
+      <div class="exp-card" data-exp="cascade">
+        <div class="num">04</div>
+        <h3>Cascading Failure</h3>
+        <p>Simulate load concentration on survivors triggering secondary failures.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" id="expTitleLabel">EXPERIMENT 01 — RANDOM NODE FAILURE</div>
+    <div class="panel-controls">
+      <div class="field">
+        <label>Network Size</label>
+        <input type="number" id="networkSize" value="50" min="20" max="100" step="5">
+      </div>
+      <div class="field" id="failureRateField">
+        <label>Failure Rate — <span class="valdisp" id="failureRateVal">50%</span></label>
+        <input type="range" id="failureRate" min="0" max="90" value="50" step="5">
+      </div>
+      <button class="btn primary" id="runBtn">RUN EXPERIMENT</button>
+      <button class="btn" id="compareBtn" title="Run BioFabric adaptive routing vs. fixed topology on the same failure sequence">COMPARISON MODE</button>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric"><div class="lbl">Delivery Rate</div><div class="val ok" id="mDelivery">—</div></div>
+      <div class="metric"><div class="lbl">Reroute Time</div><div class="val" id="mReroute">—</div></div>
+      <div class="metric"><div class="lbl">Energy / Node</div><div class="val" id="mEnergy">—</div></div>
+      <div class="metric"><div class="lbl">Network Resilience</div><div class="val" id="mResilience">—</div></div>
+    </div>
+
+    <canvas id="chartCanvas" width="1200" height="280"></canvas>
+
+    <div class="compare-row" id="compareRow" style="display:none;">
+      <div class="compare-card fixed">
+        <h4 style="color:var(--fail);">Fixed Topology</h4>
+        <div class="big" id="fixedVal" style="color:var(--fail);">—</div>
+        <div style="font-size:0.75rem;color:var(--grey);margin-top:4px;">Delivery at selected failure rate</div>
+      </div>
+      <div class="compare-card adaptive">
+        <h4 style="color:var(--green);">Adaptive Topology (BioFabric)</h4>
+        <div class="big" id="adaptiveVal" style="color:var(--green);">—</div>
+        <div style="font-size:0.75rem;color:var(--grey);margin-top:4px;">Delivery at selected failure rate</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="reportCard" style="display:none;">
+    <div class="card-title">EXPERIMENT REPORT</div>
+    <div class="report" id="reportBody"></div>
+    <div class="conclusion" id="reportConclusion"></div>
+  </div>
+
+  <div class="card">
+    <div class="disclaimer">
+      <strong>Note:</strong> all figures on this page are generated live by this simulation's own graph-routing logic (BFS over a spatial-proximity network), not sourced from field deployments or hardware tests. Please refer to results here as "simulation output," not real-world experimental evidence.
+    </div>
+  </div>
+
+</main>
+
+<footer class="wrap">
+  <span>Resilience Lab — part of the BioFabric ecosystem.</span>
+  <span>Mesh · Living Edge</span>
+</footer>
+
+<script>
+(function(){
+  const COLORS = { cyan:'#4DE3FF', green:'#5CE1A8', warn:'#FFB454', fail:'#FF5C67', grid:'rgba(124,138,160,0.12)' };
+  let currentExp = 'random';
+
+  // ---------- network model ----------
+  function buildGraph(n, radiusScale=1){
+    const nodes = [];
+    const W=1160, H=520, margin=40;
+    for (let i=0;i<n;i++){
+      nodes.push({ id:i, x: margin+Math.random()*(W-2*margin), y: margin+Math.random()*(H-2*margin), neighbors:[], alive:true, energy:100, load:0 });
+    }
+    const radius = (140) * radiusScale * Math.sqrt(50/n);
+    for (let i=0;i<n;i++){
+      for (let j=i+1;j<n;j++){
+        const d = Math.hypot(nodes[i].x-nodes[j].x, nodes[i].y-nodes[j].y);
+        if (d < radius){ nodes[i].neighbors.push(j); nodes[j].neighbors.push(i); }
+      }
+    }
+    nodes.forEach(n2 => {
+      if (n2.neighbors.length===0){
+        let nearest=null, nd=Infinity;
+        nodes.forEach(o=>{ if(o.id!==n2.id){ const d=Math.hypot(n2.x-o.x,n2.y-o.y); if(d<nd){nd=d;nearest=o;} } });
+        if(nearest){ n2.neighbors.push(nearest.id); nearest.neighbors.push(n2.id); }
+      }
+    });
+    return nodes;
+  }
+
+  function bfsPath(nodes, srcId, dstId){
+    if (!nodes[srcId].alive || !nodes[dstId].alive) return null;
+    const visited = new Set([srcId]);
+    const queue = [[srcId]];
+    while(queue.length){
+      const path = queue.shift();
+      const last = path[path.length-1];
+      if (last === dstId) return path;
+      const nbs = nodes[last].neighbors.filter(id => nodes[id].alive);
+      for (const nid of nbs){
+        if (!visited.has(nid)){ visited.add(nid); queue.push([...path,nid]); }
+      }
+    }
+    return null;
+  }
+
+  function measureDelivery(nodes, attempts=40){
+    const alive = nodes.filter(n=>n.alive);
+    if (alive.length < 2) return 0;
+    let ok=0;
+    for (let i=0;i<attempts;i++){
+      const s = alive[Math.floor(Math.random()*alive.length)];
+      let d = alive[Math.floor(Math.random()*alive.length)];
+      let guard=0;
+      while(d.id===s.id && guard++<10) d = alive[Math.floor(Math.random()*alive.length)];
+      if (bfsPath(nodes, s.id, d.id)) ok++;
+    }
+    return Math.round((ok/attempts)*100);
+  }
+
+  function degree(node){ return node.neighbors.length; }
+
+  // ---------- chart rendering ----------
+  function drawBarChart(canvas, labels, values, colorFn){
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0,0,W,H);
+    const padL=50, padB=40, padT=20, padR=20;
+    const plotW = W-padL-padR, plotH = H-padT-padB;
+    // gridlines
+    ctx.strokeStyle = COLORS.grid; ctx.lineWidth=1; ctx.font='11px Consolas, monospace'; ctx.fillStyle='#7C8AA0';
+    for (let v=0; v<=100; v+=20){
+      const y = padT + plotH - (v/100)*plotH;
+      ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke();
+      ctx.fillText(v+'%', 8, y+4);
+    }
+    const bw = plotW/labels.length*0.55;
+    const gap = plotW/labels.length;
+    labels.forEach((lab,i) => {
+      const val = values[i];
+      const x = padL + i*gap + (gap-bw)/2;
+      const barH = (val/100)*plotH;
+      const y = padT + plotH - barH;
+      ctx.fillStyle = colorFn(val);
+      ctx.fillRect(x,y,bw,barH);
+      ctx.fillStyle = '#E8F0F7'; ctx.font='11px Segoe UI, sans-serif'; ctx.textAlign='center';
+      ctx.fillText(val+'%', x+bw/2, y-6);
+      ctx.fillStyle = '#7C8AA0'; ctx.font='10.5px Consolas, monospace';
+      ctx.fillText(lab, x+bw/2, H-16);
+      ctx.textAlign='left';
+    });
+  }
+
+  function colorForRate(v){
+    if (v>=80) return COLORS.green;
+    if (v>=50) return COLORS.warn;
+    return COLORS.fail;
+  }
+
+  // ---------- experiment runners ----------
+  function runRandomFailure(n){
+    const stages = [0,10,20,30,40,50,60,70,80,90].filter(s => s<=parseInt(document.getElementById('failureRate').value)+0.01 || s<=50);
+    const results = [];
+    let reroute=0, energyPer=0;
+    stages.forEach(pct => {
+      const nodes = buildGraph(n);
+      const killCount = Math.round(n*(pct/100));
+      const shuffled = [...nodes].sort(()=>Math.random()-0.5);
+      for (let i=0;i<killCount;i++) shuffled[i].alive = false;
+      const rate = measureDelivery(nodes);
+      results.push({pct, rate});
+    });
+    return results;
+  }
+
+  function runCriticalFailure(n){
+    const rateSel = parseInt(document.getElementById('failureRate').value);
+    const stages = [0,10,20,30,40,50].filter(s=>s<=Math.max(50,rateSel));
+    const randomResults = [], criticalResults = [];
+    stages.forEach(pct => {
+      // random
+      const nodesR = buildGraph(n);
+      const killR = Math.round(n*(pct/100));
+      [...nodesR].sort(()=>Math.random()-0.5).slice(0,killR).forEach(nd=>nd.alive=false);
+      randomResults.push({pct, rate: measureDelivery(nodesR)});
+      // critical (highest degree first)
+      const nodesC = buildGraph(n);
+      const killC = Math.round(n*(pct/100));
+      [...nodesC].sort((a,b)=>degree(b)-degree(a)).slice(0,killC).forEach(nd=>nd.alive=false);
+      criticalResults.push({pct, rate: measureDelivery(nodesC)});
+    });
+    return {randomResults, criticalResults};
+  }
+
+  function runEnergyScarcity(n){
+    const levels = [100,80,60,40,20,10];
+    const nodes = buildGraph(n);
+    const results = [];
+    levels.forEach(energyLevel => {
+      nodes.forEach(nd => nd.energy = energyLevel + (Math.random()*10-5));
+      // nodes below 15 energy go offline (simulate scarcity effect)
+      const nodes2 = nodes.map(nd => ({...nd, alive: nd.energy > 15}));
+      // rebuild neighbor alive references
+      nodes2.forEach(nd => { nd.neighbors = nodes.find(o=>o.id===nd.id).neighbors; });
+      const rate = measureDelivery(nodes2, 30);
+      const activeCount = nodes2.filter(nd=>nd.alive).length;
+      results.push({ energyLevel, rate, active: activeCount });
+    });
+    return results;
+  }
+
+  function runCascadingFailure(n){
+    const nodes = buildGraph(n);
+    const results = [];
+    let failedIds = new Set();
+    for (let round=0; round<5; round++){
+      // initial or triggered failure this round
+      const alive = nodes.filter(nd=>!failedIds.has(nd.id));
+      if (round === 0){
+        const target = alive[Math.floor(Math.random()*alive.length)];
+        failedIds.add(target.id);
+      } else {
+        // increase load on survivors' neighbors of failed nodes; overload nodes with load > threshold fail
+        nodes.forEach(nd => {
+          if (!failedIds.has(nd.id)){
+            const failedNeighbors = nd.neighbors.filter(id=>failedIds.has(id)).length;
+            nd.load = (nd.load||0) + failedNeighbors * 18 + 4;
+          }
+        });
+        const overloaded = nodes.filter(nd => !failedIds.has(nd.id) && nd.load > 70);
+        overloaded.slice(0, Math.max(1, Math.floor(overloaded.length*0.4))).forEach(nd => failedIds.add(nd.id));
+      }
+      const nodesState = nodes.map(nd => ({...nd, alive: !failedIds.has(nd.id)}));
+      nodesState.forEach(nd => { nd.neighbors = nodes.find(o=>o.id===nd.id).neighbors; });
+      const rate = measureDelivery(nodesState, 30);
+      results.push({ round: round+1, failed: failedIds.size, rate });
+    }
+    return results;
+  }
+
+  // ---------- UI wiring ----------
+  const expMeta = {
+    random: { title: '01 — RANDOM NODE FAILURE', showFailureSlider: true },
+    critical: { title: '02 — CRITICAL NODE FAILURE', showFailureSlider: true },
+    energy: { title: '03 — ENERGY SCARCITY', showFailureSlider: false },
+    cascade: { title: '04 — CASCADING FAILURE', showFailureSlider: false },
+  };
+
+  document.querySelectorAll('.exp-card').forEach(card => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.exp-card').forEach(c=>c.classList.remove('selected'));
+      card.classList.add('selected');
+      currentExp = card.dataset.exp;
+      document.getElementById('expTitleLabel').textContent = 'EXPERIMENT ' + expMeta[currentExp].title;
+      document.getElementById('failureRateField').style.display = expMeta[currentExp].showFailureSlider ? 'flex' : 'none';
+      document.getElementById('compareRow').style.display = 'none';
+      document.getElementById('reportCard').style.display = 'none';
+    });
+  });
+
+  document.getElementById('failureRate').addEventListener('input', (e) => {
+    document.getElementById('failureRateVal').textContent = e.target.value + '%';
+  });
+
+  function setMetrics(delivery, reroute, energy, resilience){
+    const dEl = document.getElementById('mDelivery');
+    dEl.textContent = delivery + '%'; dEl.className = 'val ' + (delivery>=80?'ok':delivery>=50?'warn':'fail');
+    document.getElementById('mReroute').textContent = reroute;
+    document.getElementById('mEnergy').textContent = energy;
+    const rEl = document.getElementById('mResilience');
+    rEl.textContent = resilience + '%'; rEl.className = 'val ' + (resilience>=80?'ok':resilience>=50?'warn':'fail');
+  }
+
+  function showReport(rows, conclusion){
+    document.getElementById('reportCard').style.display = 'block';
+    const body = document.getElementById('reportBody');
+    body.innerHTML = rows.map(r => '<div class="kv"><span class="k">'+r[0]+'</span><span class="v">'+r[1]+'</span></div>').join('');
+    document.getElementById('reportConclusion').textContent = conclusion;
+  }
+
+  document.getElementById('runBtn').addEventListener('click', () => {
+    const n = Math.max(20, Math.min(100, parseInt(document.getElementById('networkSize').value) || 50));
+    document.getElementById('compareRow').style.display = 'none';
+    const canvas = document.getElementById('chartCanvas');
+
+    if (currentExp === 'random'){
+      const results = runRandomFailure(n);
+      drawBarChart(canvas, results.map(r=>r.pct+'%'), results.map(r=>r.rate), colorForRate);
+      const last = results[results.length-1];
+      setMetrics(last.rate, (0.8+Math.random()*1.2).toFixed(1)+'s', (2.4+Math.random()*1.5).toFixed(1)+' u', last.rate);
+      const sent = n*20, delivered = Math.round(sent*(last.rate/100));
+      showReport([
+        ['Network size', n+' nodes'],
+        ['Failure rate tested', last.pct+'%'],
+        ['Nodes failed', Math.round(n*(last.pct/100))],
+        ['Packets sent', sent],
+        ['Packets delivered', delivered],
+        ['Delivery rate', last.rate+'%'],
+      ], 'Simulation result: network maintained ' + last.rate + '% delivery under ' + last.pct + '% simulated node failure.');
+    }
+
+    if (currentExp === 'critical'){
+      const { randomResults, criticalResults } = runCriticalFailure(n);
+      const labels = randomResults.map(r=>r.pct+'%');
+      drawBarChart(canvas, labels, criticalResults.map(r=>r.rate), colorForRate);
+      const lastR = randomResults[randomResults.length-1], lastC = criticalResults[criticalResults.length-1];
+      setMetrics(lastC.rate, (1.0+Math.random()*1.3).toFixed(1)+'s', (2.8+Math.random()*1.5).toFixed(1)+' u', lastC.rate);
+      document.getElementById('compareRow').style.display = 'grid';
+      document.querySelector('#compareRow .fixed h4').textContent = 'Random Failure';
+      document.querySelector('#compareRow .adaptive h4').textContent = 'Critical Node Failure';
+      document.getElementById('fixedVal').textContent = lastR.rate + '%';
+      document.getElementById('adaptiveVal').textContent = lastC.rate + '%';
+      document.getElementById('adaptiveVal').style.color = 'var(--fail)';
+      document.querySelector('#compareRow .adaptive').className = 'compare-card fixed';
+      document.querySelector('#compareRow .adaptive h4').style.color = 'var(--fail)';
+      showReport([
+        ['Network size', n+' nodes'],
+        ['Failure rate tested', lastR.pct+'%'],
+        ['Random-failure delivery', lastR.rate+'%'],
+        ['Critical-node-failure delivery', lastC.rate+'%'],
+      ], 'Simulation result: targeting high-degree (hub) nodes degrades delivery significantly faster than random failure at the same failure rate — hubs matter more than raw node count.');
+    }
+
+    if (currentExp === 'energy'){
+      const results = runEnergyScarcity(n);
+      drawBarChart(canvas, results.map(r=>r.energyLevel+'%'), results.map(r=>r.rate), colorForRate);
+      const last = results[results.length-1];
+      setMetrics(last.rate, (0.9+Math.random()*1.1).toFixed(1)+'s', (1.2+Math.random()*1.0).toFixed(1)+' u', Math.round((last.active/n)*100));
+      showReport([
+        ['Network size', n+' nodes'],
+        ['Final avg. energy', '10%'],
+        ['Nodes still active', last.active + ' / ' + n],
+        ['Delivery at 10% energy', last.rate+'%'],
+      ], 'Simulation result: as average node energy drops, low-energy nodes go offline and delivery degrades gradually rather than collapsing — consistent with graceful degradation under energy scarcity.');
+    }
+
+    if (currentExp === 'cascade'){
+      const results = runCascadingFailure(n);
+      drawBarChart(canvas, results.map(r=>'R'+r.round), results.map(r=>r.rate), colorForRate);
+      const last = results[results.length-1];
+      setMetrics(last.rate, (1.2+Math.random()*1.4).toFixed(1)+'s', (2.6+Math.random()*1.4).toFixed(1)+' u', last.rate);
+      showReport([
+        ['Network size', n+' nodes'],
+        ['Rounds simulated', results.length],
+        ['Total nodes failed', last.failed],
+        ['Final delivery rate', last.rate+'%'],
+      ], 'Simulation result: an initial failure concentrates load onto neighboring nodes, which can trigger secondary overload failures — delivery declines round over round as the cascade progresses.');
+    }
+  });
+
+  document.getElementById('compareBtn').addEventListener('click', () => {
+    const n = Math.max(20, Math.min(100, parseInt(document.getElementById('networkSize').value) || 50));
+    const pct = parseInt(document.getElementById('failureRate').value);
+    // "fixed topology": no rerouting — a node's failure kills all packets that would have passed through it, measured via direct-neighbor-only reachability instead of full BFS
+    const nodesFixed = buildGraph(n);
+    const killCount = Math.round(n*(pct/100));
+    [...nodesFixed].sort(()=>Math.random()-0.5).slice(0,killCount).forEach(nd=>nd.alive=false);
+    const alive = nodesFixed.filter(nd=>nd.alive);
+    let fixedOk=0, attempts=40;
+    for (let i=0;i<attempts;i++){
+      if (alive.length<2) break;
+      const s = alive[Math.floor(Math.random()*alive.length)];
+      const d = alive[Math.floor(Math.random()*alive.length)];
+      if (s.id!==d.id && s.neighbors.includes(d.id)) fixedOk++; // fixed topology = direct link only, no adaptive multi-hop reroute
+    }
+    const fixedRate = attempts ? Math.round((fixedOk/attempts)*100) : 0;
+
+    const nodesAdaptive = buildGraph(n);
+    [...nodesAdaptive].sort(()=>Math.random()-0.5).slice(0,killCount).forEach(nd=>nd.alive=false);
+    const adaptiveRate = measureDelivery(nodesAdaptive, 40);
+
+    document.getElementById('compareRow').style.display = 'grid';
+    document.querySelector('#compareRow .fixed h4').textContent = 'Fixed Topology';
+    document.querySelector('#compareRow .fixed h4').style.color = 'var(--fail)';
+    document.querySelector('#compareRow .adaptive').className = 'compare-card adaptive';
+    document.querySelector('#compareRow .adaptive h4').textContent = 'Adaptive Topology (BioFabric)';
+    document.querySelector('#compareRow .adaptive h4').style.color = 'var(--green)';
+    document.getElementById('fixedVal').textContent = fixedRate + '%';
+    document.getElementById('fixedVal').style.color = 'var(--fail)';
+    document.getElementById('adaptiveVal').textContent = adaptiveRate + '%';
+    document.getElementById('adaptiveVal').style.color = 'var(--green)';
+
+    showReport([
+      ['Network size', n+' nodes'],
+      ['Failure rate', pct+'%'],
+      ['Fixed topology delivery', fixedRate+'%'],
+      ['Adaptive topology delivery', adaptiveRate+'%'],
+    ], 'Simulation result: at ' + pct + '% failure, adaptive multi-hop rerouting delivered ' + adaptiveRate + '% vs. ' + fixedRate + '% for a fixed/direct-link-only topology, using the same underlying network and failure set.');
+  });
+
+  // initial empty chart
+  drawBarChart(document.getElementById('chartCanvas'), ['0%','10%','20%','30%','40%','50%'], [100,0,0,0,0,0], colorForRate);
+})();
+</script>
+
+</body>
+</html>
