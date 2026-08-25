@@ -4,7 +4,7 @@
 
 A scientific-dashboard-style companion to [BioFabric Mesh](../biofabric-mesh) that runs controlled experiments against a live simulated network and reports real, generated-on-the-spot results — not invented numbers.
 
-🌐 **Live demo:** enable GitHub Pages (`Settings → Pages → Source: main branch, / (root)`) and it's live at `https://<your-username>.github.io/biofabric-resilience-lab/`
+🌐 **Live demo:** https://mahesh6383.github.io/biofabric-resilience/
 
 ## Problem
 "The network adapts" is a claim. This repo turns it into an experiment with a number attached.
